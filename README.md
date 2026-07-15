@@ -1,4 +1,4 @@
-# codex-imagegen-local
+# codex-imagegen
 
 Local npm CLI for image generation and image-to-image. It can use either:
 
@@ -7,7 +7,47 @@ Local npm CLI for image generation and image-to-image. It can use either:
 
 The CLI is intentionally small and dependency-free. It combines the useful parts of the reference projects into a clean repo you can publish yourself.
 
-## Install
+## Install From GitHub
+
+After this repository is pushed to GitHub:
+
+```bash
+npm install -g github:HeegwonJo/codex-imagegen
+```
+
+Then run:
+
+```bash
+cig --help
+cig "A clean product illustration of a silver laptop" --output ./laptop.png
+```
+
+You can also run it without global install:
+
+```bash
+npx github:HeegwonJo/codex-imagegen "A minimal app icon" --output ./icon.png
+```
+
+## Auth
+
+By default, `cig` uses `OPENAI_API_KEY` when it exists:
+
+```bash
+OPENAI_API_KEY=... cig "Minimal packaging mockup" --output ./packaging.png
+```
+
+If no API key is available, or if you pass `--transport codex-oauth`, it uses local Codex OAuth state from `~/.codex/auth.json`:
+
+```bash
+cig "Replace the background with a neon city at night" \
+  --edit-image ./portrait.png \
+  --transport codex-oauth \
+  --output ./portrait-neon.png
+```
+
+For stable automation, prefer `OPENAI_API_KEY`. Codex OAuth uses local login state and a private Codex backend path.
+
+## Local Development
 
 ```bash
 npm install -g .
@@ -17,6 +57,15 @@ During development:
 
 ```bash
 npm link
+```
+
+## Optional npm Publish
+
+If you want to publish it as an npm package later, rename `package.json` to a package name you control, then:
+
+```bash
+npm login
+npm publish --access public
 ```
 
 ## Usage
@@ -45,19 +94,10 @@ cig "Create a premium poster using the first reference for palette and second fo
   --output ./poster.png
 ```
 
-Force Codex OAuth:
+Force OpenAI API key transport:
 
 ```bash
-cig "Replace the background with a neon city at night" \
-  --edit-image ./portrait.png \
-  --transport codex-oauth \
-  --output ./portrait-neon.png
-```
-
-Force OpenAI API key:
-
-```bash
-OPENAI_API_KEY=... cig "Minimal packaging mockup" \
+cig "Minimal packaging mockup" \
   --transport openai-api \
   --output ./packaging.png
 ```
