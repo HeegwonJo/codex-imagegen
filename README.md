@@ -68,6 +68,45 @@ npm login
 npm publish --access public
 ```
 
+## MCP Server
+
+This package can also run as a small MCP server. This is the useful MCP direction: ChatGPT or another MCP host calls this package as a tool. The tool then generates the image through the OpenAI API, so it does not need Codex OAuth.
+
+Requirements:
+
+```bash
+export OPENAI_API_KEY=...
+```
+
+Start the stdio MCP server:
+
+```bash
+cig-mcp
+```
+
+Tool exposed to the MCP host:
+
+- `generate_image`: generate or edit an image.
+- Required input: `prompt`, `output`.
+- Optional input: `editImage`, `referenceImages`, `size`, `quality`, `background`, `format`, `moderation`, `metadata`.
+
+Example MCP host config shape:
+
+```json
+{
+  "mcpServers": {
+    "codex-imagegen": {
+      "command": "cig-mcp",
+      "env": {
+        "OPENAI_API_KEY": "..."
+      }
+    }
+  }
+}
+```
+
+Note: MCP does not provide a public “call ChatGPT image generation from a CLI” API. It is a protocol for hosts such as ChatGPT to call external tools. For direct CLI generation, use `cig` with `OPENAI_API_KEY`.
+
 ## Usage
 
 Generate a new image:

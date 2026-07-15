@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { buildResponsesPayload, extractImageGeneration, parseResponseBody } from '../src/index.js';
 import { parseArgs } from '../src/cli/cig.js';
+import { handleMcpRequest } from '../src/cli/mcp.js';
 
 test('parseArgs supports edit image and multiple references', () => {
   const args = parseArgs([
@@ -60,4 +61,15 @@ test('parseResponseBody handles partial image SSE fallback', () => {
   const image = extractImageGeneration(parsed);
   assert.equal(parsed.responseId, 'resp_1');
   assert.equal(image.resultBase64, 'ZmFrZQ==');
+});
+
+test('MCP server lists generate_image tool', async () => {
+  const result = await handleMcpRequest({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/list'
+  });
+
+  assert.equal(result.result.tools[0].name, 'generate_image');
+  assert.deepEqual(result.result.tools[0].inputSchema.required, ['prompt', 'output']);
 });

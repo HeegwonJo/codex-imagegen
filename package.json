@@ -6,7 +6,8 @@
   "description": "Local npm CLI for image generation and image-to-image through OpenAI API keys or Codex OAuth",
   "bin": {
     "cig": "./src/cli/cig.js",
-    "codex-imagegen": "./src/cli/cig.js"
+    "codex-imagegen": "./src/cli/cig.js",
+    "cig-mcp": "./src/cli/mcp.js"
   },
   "exports": {
     ".": "./src/index.js",
@@ -19,7 +20,7 @@
   ],
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/cli/cig.js && node --check src/index.js"
+    "check": "node --check src/cli/cig.js && node --check src/cli/mcp.js && node --check src/index.js"
   },
   "engines": {
     "node": ">=20"
