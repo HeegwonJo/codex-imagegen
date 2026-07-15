@@ -45,7 +45,7 @@ export function parseArgs(argv) {
     dryRun: false,
     debug: false,
     debugDir: null,
-    originator: 'codex-cli',
+    originator: 'codex_cli_rs',
     codexHome: undefined,
     authFile: undefined,
     installationIdFile: undefined,

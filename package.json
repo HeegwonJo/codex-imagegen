@@ -1,13 +1,15 @@
 {
   "name": "codex-imagegen-local",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "type": "module",
   "description": "Local npm CLI for image generation and image-to-image through OpenAI API keys or Codex OAuth",
   "bin": {
     "cig": "./src/cli/cig.js",
     "codex-imagegen": "./src/cli/cig.js",
-    "cig-mcp": "./src/cli/mcp.js"
+    "cig-mcp": "./src/cli/mcp.js",
+    "cig-server": "./src/cli/server.js",
+    "cig-worker": "./src/cli/worker.js"
   },
   "exports": {
     ".": "./src/index.js",
@@ -15,12 +17,13 @@
   },
   "files": [
     "src/",
+    "docs/",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/cli/cig.js && node --check src/cli/mcp.js && node --check src/index.js"
+    "check": "node --check src/cli/cig.js && node --check src/cli/mcp.js && node --check src/cli/server.js && node --check src/cli/worker.js && node --check src/worker/worker.js && node --check src/index.js"
   },
   "engines": {
     "node": ">=20"

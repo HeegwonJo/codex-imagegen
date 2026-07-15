@@ -7,6 +7,10 @@ Local npm CLI for image generation and image-to-image. It can use either:
 
 The CLI is intentionally small and dependency-free. It combines the useful parts of the reference projects into a clean repo you can publish yourself.
 
+> **Unsupported backend warning**
+>
+> `codex-oauth` calls an undocumented private ChatGPT/Codex backend using your local login state. It is not an official OpenAI API contract, can change without notice, and heavy or public-service usage may put the ChatGPT account at risk. Keep it local and personal. Use `OPENAI_API_KEY` for production workloads.
+
 ## Install From GitHub
 
 After this repository is pushed to GitHub:
@@ -106,6 +110,67 @@ Example MCP host config shape:
 ```
 
 Note: MCP does not provide a public “call ChatGPT image generation from a CLI” API. It is a protocol for hosts such as ChatGPT to call external tools. For direct CLI generation, use `cig` with `OPENAI_API_KEY`.
+
+## iMac Pull Worker
+
+Use `cig-worker` when a separate service queues image jobs and a logged-in iMac performs the generation. The worker opens no inbound port. It claims a job, downloads the input image, runs image-to-image locally, uploads the result to the supplied presigned URL, and reports completion or failure.
+
+```bash
+export CIG_WORKER_BASE_URL=https://your-service.example.com
+export CIG_WORKER_TOKEN=dedicated-worker-token
+export CIG_WORKER_ID=studio-imac
+cig-worker
+```
+
+Process one job and exit, useful for verification:
+
+```bash
+cig-worker --once
+```
+
+The default transport is `codex-oauth`, which reads the local `~/.codex/auth.json`. The ChatGPT/Codex credential never leaves the iMac. Set `CIG_WORKER_TRANSPORT=openai-api` only when `OPENAI_API_KEY` is configured.
+
+The service-side claim, heartbeat, upload, completion, and failure contract is documented in [`docs/worker-protocol.md`](docs/worker-protocol.md).
+
+## Local Service Sidecar
+
+`cig-server` exposes image generation and image-to-image to another service on the same machine. It binds to `127.0.0.1:8789` by default and uses the local Codex/ChatGPT login state unless the request selects another transport.
+
+Start it with an access token:
+
+```bash
+CIG_SERVER_TOKEN=change-me cig-server
+```
+
+Health check:
+
+```bash
+curl http://127.0.0.1:8789/health
+```
+
+Image-to-image request body:
+
+```json
+{
+  "prompt": "Edit the first image into a watercolor illustration while keeping the composition",
+  "image": {
+    "mimeType": "image/png",
+    "base64": "<BASE64_IMAGE_DATA>"
+  },
+  "size": "1024x1024"
+}
+```
+
+Send it to `POST /v1/images` with `Authorization: Bearer change-me`. The JSON response contains `image.mimeType`, `image.base64`, the local `savedPath`, and response metadata.
+
+Configuration:
+
+- `CIG_PORT`: listen port, default `8789`.
+- `CIG_OUTPUT_DIR`: generated image directory, default `~/.codex-imagegen/output`.
+- `CIG_SERVER_TOKEN`: optional on loopback, required for non-loopback binding.
+- `CIG_BODY_LIMIT`: maximum JSON request bytes, default 25 MiB.
+- `CIG_HOST`: listen host, default `127.0.0.1`.
+- `CIG_ALLOW_REMOTE=1`: explicitly permit non-loopback binding. Remote binding also requires `CIG_SERVER_TOKEN` and is not recommended for `codex-oauth`.
 
 ## Usage
 

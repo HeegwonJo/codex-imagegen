@@ -4,7 +4,7 @@ import readline from 'node:readline';
 import { generateImage } from '../index.js';
 
 const SERVER_NAME = 'codex-imagegen';
-const SERVER_VERSION = '0.1.0';
+const SERVER_VERSION = '0.2.0';
 const PROTOCOL_VERSION = '2025-06-18';
 
 const IMAGE_TOOL = {

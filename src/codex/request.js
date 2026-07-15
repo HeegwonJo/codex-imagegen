@@ -145,7 +145,18 @@ export function buildRequest({ baseUrl, transport, token, accountId, installatio
     }
   }
 
-  const body = { ...payload };
+  const body = transport === 'codex-oauth'
+    ? {
+        ...payload,
+        tools: payload.tools.map((tool) => ({
+          type: tool.type,
+          output_format: tool.output_format,
+          size: tool.size,
+          action: tool.action
+        })),
+        include: ['reasoning.encrypted_content']
+      }
+    : { ...payload };
   if (transport === 'codex-oauth' && installationId) {
     body.client_metadata = { 'x-codex-installation-id': installationId };
   }

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 
 import {
   CODEX_OAUTH_BASE,
@@ -12,7 +12,7 @@ import { loadCodexSession } from './auth/codexSession.js';
 import { buildRequest, buildResponsesPayload } from './codex/request.js';
 import { parseResponseBody } from './codex/sse.js';
 import { extractImageGeneration } from './codex/extract.js';
-import { imagePathToDataUrl, saveBase64Image, writeJson } from './fs/images.js';
+import { normalizeImageInput, saveBase64Image, writeJson } from './fs/images.js';
 
 export async function resolveAuth(options) {
   const apiKey = process.env[options.apiKeyEnv || 'OPENAI_API_KEY'];
@@ -47,10 +47,10 @@ async function normalizeInputs(options) {
   if (referencePaths.length > MAX_REFERENCE_IMAGES) {
     throw new Error(`--reference-image may be passed at most ${MAX_REFERENCE_IMAGES} times.`);
   }
-  const editImage = options.editImage ? await imagePathToDataUrl(options.editImage) : null;
+  const editImage = options.editImage ? await normalizeImageInput(options.editImage) : null;
   const referenceImages = [];
-  for (const imagePath of referencePaths) {
-    referenceImages.push(await imagePathToDataUrl(imagePath));
+  for (const imageInput of referencePaths) {
+    referenceImages.push(await normalizeImageInput(imageInput));
   }
   return { editImage, referenceImages };
 }
@@ -62,30 +62,46 @@ function postJsonWithCurl(request) {
     args.push('-H', `${key}: ${value}`);
   }
   args.push('--data-binary', '@-', '-w', `${statusMarker}%{http_code}`);
-  const completed = spawnSync('curl', args, {
-    input: JSON.stringify(request.body),
-    encoding: 'utf8',
-    maxBuffer: 128 * 1024 * 1024
+  return new Promise((resolve, reject) => {
+    const child = spawn('curl', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const stdout = [];
+    const stderr = [];
+    let stdoutBytes = 0;
+    child.stdout.on('data', (chunk) => {
+      stdoutBytes += chunk.length;
+      if (stdoutBytes > 128 * 1024 * 1024) {
+        child.kill();
+        reject(new Error('curl response exceeded 128 MiB.'));
+        return;
+      }
+      stdout.push(chunk);
+    });
+    child.stderr.on('data', (chunk) => stderr.push(chunk));
+    child.on('error', reject);
+    child.on('close', (code) => {
+      const output = Buffer.concat(stdout).toString('utf8');
+      const errorOutput = Buffer.concat(stderr).toString('utf8');
+      if (code !== 0) {
+        reject(new Error(`curl failed: ${errorOutput || output}`));
+        return;
+      }
+      const markerIndex = output.lastIndexOf(statusMarker);
+      if (markerIndex === -1) {
+        reject(new Error('curl response did not include an HTTP status marker.'));
+        return;
+      }
+      const responseBody = output.slice(0, markerIndex);
+      const status = Number(output.slice(markerIndex + statusMarker.length).trim());
+      resolve({
+        status,
+        ok: status >= 200 && status < 300,
+        headers: { 'content-type': 'text/event-stream' },
+        contentType: 'text/event-stream',
+        text: responseBody
+      });
+    });
+    child.stdin.end(JSON.stringify(request.body));
   });
-  if (completed.error) {
-    throw completed.error;
-  }
-  if (completed.status !== 0) {
-    throw new Error(`curl failed: ${completed.stderr || completed.stdout}`);
-  }
-  const markerIndex = completed.stdout.lastIndexOf(statusMarker);
-  if (markerIndex === -1) {
-    throw new Error('curl response did not include an HTTP status marker.');
-  }
-  const responseBody = completed.stdout.slice(0, markerIndex);
-  const status = Number(completed.stdout.slice(markerIndex + statusMarker.length).trim());
-  return {
-    status,
-    ok: status >= 200 && status < 300,
-    headers: { 'content-type': 'text/event-stream' },
-    contentType: 'text/event-stream',
-    text: responseBody
-  };
 }
 
 async function postJsonWithFetch(request, fetchImpl) {
@@ -132,7 +148,7 @@ export async function generateImage(options, { fetchImpl = globalThis.fetch } = 
     token: auth.token,
     accountId: auth.accountId,
     installationId: auth.installationId,
-    originator: options.originator || 'codex-cli',
+    originator: options.originator || 'codex_cli_rs',
     payload
   });
 
@@ -150,7 +166,7 @@ export async function generateImage(options, { fetchImpl = globalThis.fetch } = 
   }
 
   const posted = auth.transport === 'codex-oauth'
-    ? postJsonWithCurl(request)
+    ? await postJsonWithCurl(request)
     : await postJsonWithFetch(request, fetchImpl);
   const responseText = posted.text;
   const responseHeaders = posted.headers;

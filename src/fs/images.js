@@ -30,6 +30,32 @@ export async function imagePathToDataUrl(imagePath) {
   };
 }
 
+export async function normalizeImageInput(input) {
+  if (typeof input === 'string') {
+    return imagePathToDataUrl(input);
+  }
+  if (!input || typeof input !== 'object') {
+    throw new Error('Image input must be a file path or a base64 image object.');
+  }
+  if (typeof input.dataUrl === 'string' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(input.dataUrl)) {
+    const [prefix, data] = input.dataUrl.split(',', 2);
+    const mime = prefix.slice(5, prefix.indexOf(';'));
+    return { path: null, mime, dataUrl: input.dataUrl, bytes: Buffer.byteLength(data, 'base64') };
+  }
+  if (typeof input.base64 === 'string' && typeof input.mimeType === 'string') {
+    if (!/^image\/[a-z0-9.+-]+$/i.test(input.mimeType)) {
+      throw new Error(`Invalid image MIME type: ${input.mimeType}`);
+    }
+    return {
+      path: null,
+      mime: input.mimeType,
+      dataUrl: `data:${input.mimeType};base64,${input.base64}`,
+      bytes: Buffer.byteLength(input.base64, 'base64')
+    };
+  }
+  throw new Error('Base64 image objects require { base64, mimeType } or { dataUrl }.');
+}
+
 export async function saveBase64Image({ resultBase64, outputPath }) {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(resultBase64)) {
     throw new Error('Image payload is not standard base64.');
