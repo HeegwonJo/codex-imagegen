@@ -1,0 +1,35 @@
+{
+  "name": "codex-imagegen-local",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Local npm CLI for image generation and image-to-image through OpenAI API keys or Codex OAuth",
+  "bin": {
+    "cig": "./src/cli/cig.js",
+    "codex-imagegen": "./src/cli/cig.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/cli/cig.js && node --check src/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "codex",
+    "openai",
+    "image-generation",
+    "image-to-image",
+    "cli"
+  ],
+  "license": "MIT"
+}

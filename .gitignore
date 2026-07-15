@@ -1,0 +1,11 @@
+node_modules/
+.npm-cache/
+.debug-codex-imagegen/
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.png.json
+*.jpg.json
+*.jpeg.json
+*.webp.json
