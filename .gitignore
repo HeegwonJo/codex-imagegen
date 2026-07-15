@@ -1,6 +1,7 @@
 node_modules/
 .npm-cache/
 .debug-codex-imagegen/
+.DS_Store
 *.png
 *.jpg
 *.jpeg

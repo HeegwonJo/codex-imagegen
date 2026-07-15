@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 import {
   CODEX_OAUTH_BASE,
@@ -54,6 +55,54 @@ async function normalizeInputs(options) {
   return { editImage, referenceImages };
 }
 
+function postJsonWithCurl(request) {
+  const statusMarker = '\n__CODEX_IMAGEGEN_HTTP_STATUS__:';
+  const args = ['-sS', '--max-time', '300', '-X', 'POST', request.url];
+  for (const [key, value] of Object.entries(request.headers)) {
+    args.push('-H', `${key}: ${value}`);
+  }
+  args.push('--data-binary', '@-', '-w', `${statusMarker}%{http_code}`);
+  const completed = spawnSync('curl', args, {
+    input: JSON.stringify(request.body),
+    encoding: 'utf8',
+    maxBuffer: 128 * 1024 * 1024
+  });
+  if (completed.error) {
+    throw completed.error;
+  }
+  if (completed.status !== 0) {
+    throw new Error(`curl failed: ${completed.stderr || completed.stdout}`);
+  }
+  const markerIndex = completed.stdout.lastIndexOf(statusMarker);
+  if (markerIndex === -1) {
+    throw new Error('curl response did not include an HTTP status marker.');
+  }
+  const responseBody = completed.stdout.slice(0, markerIndex);
+  const status = Number(completed.stdout.slice(markerIndex + statusMarker.length).trim());
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    headers: { 'content-type': 'text/event-stream' },
+    contentType: 'text/event-stream',
+    text: responseBody
+  };
+}
+
+async function postJsonWithFetch(request, fetchImpl) {
+  const response = await fetchImpl(request.url, {
+    method: 'POST',
+    headers: request.headers,
+    body: JSON.stringify(request.body)
+  });
+  return {
+    status: response.status,
+    ok: response.ok,
+    headers: Object.fromEntries(response.headers.entries()),
+    contentType: response.headers.get('content-type') || '',
+    text: await response.text()
+  };
+}
+
 function metadataPath(outputPath, explicitPath) {
   if (explicitPath) {
     return path.resolve(explicitPath);
@@ -100,30 +149,28 @@ export async function generateImage(options, { fetchImpl = globalThis.fetch } = 
     throw new Error('This Node runtime does not provide fetch.');
   }
 
-  const response = await fetchImpl(request.url, {
-    method: 'POST',
-    headers: request.headers,
-    body: JSON.stringify(request.body)
-  });
-  const responseText = await response.text();
-  const responseHeaders = Object.fromEntries(response.headers.entries());
+  const posted = auth.transport === 'codex-oauth'
+    ? postJsonWithCurl(request)
+    : await postJsonWithFetch(request, fetchImpl);
+  const responseText = posted.text;
+  const responseHeaders = posted.headers;
 
   if (options.debug && options.debugDir) {
     await writeJson(path.join(options.debugDir, 'request.json'), request.sanitized);
     await writeJson(path.join(options.debugDir, 'response.json'), {
-      status: response.status,
+      status: posted.status,
       headers: responseHeaders,
       bodyPreview: responseText.slice(0, 4000)
     });
   }
 
-  if (!response.ok) {
-    const error = new Error(`Image generation request failed with HTTP ${response.status}: ${responseText}`);
-    error.status = response.status;
+  if (posted.ok === false) {
+    const error = new Error(`Image generation request failed with HTTP ${posted.status}: ${responseText}`);
+    error.status = posted.status;
     throw error;
   }
 
-  const parsed = parseResponseBody(responseText, response.headers.get('content-type') || '');
+  const parsed = parseResponseBody(responseText, posted.contentType || responseHeaders['content-type'] || '');
   const generation = extractImageGeneration(parsed);
   const savedPath = await saveBase64Image({
     resultBase64: generation.resultBase64,
@@ -167,7 +214,7 @@ export async function generateImage(options, { fetchImpl = globalThis.fetch } = 
     savedPath,
     metadata,
     response: {
-      status: response.status,
+      status: posted.status,
       headers: responseHeaders
     }
   };
